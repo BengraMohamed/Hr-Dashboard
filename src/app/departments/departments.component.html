@@ -1,0 +1,148 @@
+<div class="page">
+
+  <header class="header">
+    <div>
+      <h1>Departments</h1>
+      <p>Manage the departments of your companies</p>
+    </div>
+    <div class="header-actions">
+      <button class="btn-light" (click)="load()">⟳ Refresh</button>
+      <button class="btn-primary" (click)="openCreate()">+ Add department</button>
+    </div>
+  </header>
+
+  <section class="stats">
+    <div class="stat">
+      <span class="stat-number">{{ total() }}</span>
+      <span class="stat-label">Total</span>
+    </div>
+    <div class="stat stat-green">
+      <span class="stat-number">{{ activeCount() }}</span>
+      <span class="stat-label">Active</span>
+    </div>
+    <div class="stat stat-red">
+      <span class="stat-number">{{ inactiveCount() }}</span>
+      <span class="stat-label">Inactive</span>
+    </div>
+  </section>
+
+  <section class="toolbar">
+    <input
+      type="text"
+      class="search"
+      placeholder="Search by name, code or company..."
+      (input)="onSearch($event)" />
+
+    <div class="filters">
+      <button [class.on]="status() === 'all'" (click)="status.set('all')">All</button>
+      <button [class.on]="status() === 'active'" (click)="status.set('active')">Active</button>
+      <button [class.on]="status() === 'inactive'" (click)="status.set('inactive')">Inactive</button>
+    </div>
+  </section>
+
+  @if (loading()) {
+    <p class="message">Loading...</p>
+  } @else if (error()) {
+    <p class="message error">{{ error() }}</p>
+  } @else if (filtered().length === 0) {
+    <p class="message">No departments found.</p>
+  } @else {
+    <section class="grid">
+      @for (d of filtered(); track d.id) {
+        <article class="card">
+          <div class="card-top">
+            <div class="avatar">{{ d.code }}</div>
+            <span class="badge" [class.badge-off]="!d.active">
+              {{ d.active ? 'Active' : 'Inactive' }}
+            </span>
+          </div>
+
+          <h3>{{ d.name }}</h3>
+          <p class="desc">{{ d.description || 'No description' }}</p>
+
+          <div class="card-footer">
+            <span>🏢 {{ companyName(d.companyId) }}</span>
+            <span>📅 {{ d.createdAt | date: 'dd MMM yyyy' }}</span>
+          </div>
+
+          <div class="card-actions">
+            <button class="btn-light small" (click)="openEdit(d)">✏️ Edit</button>
+            <button class="btn-outline-danger small" (click)="askDelete(d)">🗑 Delete</button>
+          </div>
+        </article>
+      }
+    </section>
+  }
+</div>
+
+@if (showForm()) {
+  <div class="modal-backdrop">
+    <div class="modal">
+      <h2>{{ editingId() === null ? 'Add department' : 'Edit department' }}</h2>
+
+      <form [formGroup]="form" (ngSubmit)="save()">
+        <div class="form-grid">
+
+          <div class="field">
+            <label>Name <span class="req">*</span></label>
+            <input formControlName="name" />
+          </div>
+
+          <div class="field">
+            <label>Code <span class="req">*</span></label>
+            <input formControlName="code" placeholder="e.g. HR" />
+          </div>
+
+          <div class="field full">
+            <label>Company <span class="req">*</span></label>
+            <select formControlName="companyId">
+              <option [ngValue]="null">— Select a company —</option>
+              @for (c of companies(); track c.id) {
+                <option [ngValue]="c.id">{{ c.name }}</option>
+              }
+            </select>
+            @if (companies().length === 0) {
+              <span class="hint">No companies yet. Create a company first.</span>
+            }
+          </div>
+
+          <div class="field full">
+            <label>Description</label>
+            <textarea rows="3" formControlName="description"></textarea>
+          </div>
+
+          <div class="field full checkbox">
+            <input id="dep-active" type="checkbox" formControlName="active" />
+            <label for="dep-active">Active</label>
+          </div>
+
+        </div>
+
+        @if (formError()) {
+          <p class="form-error">{{ formError() }}</p>
+        }
+
+        <div class="modal-actions">
+          <button type="button" class="btn-light" (click)="closeForm()" [disabled]="saving()">Cancel</button>
+          <button type="submit" class="btn-primary" [disabled]="saving()">
+            {{ saving() ? 'Saving...' : 'Save' }}
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+}
+
+@if (toDelete(); as d) {
+  <app-confirm-dialog
+    title="Delete department"
+    [message]="'Delete ' + d.name + '? Its employees will stay but have no department.'"
+    [busy]="deleting()"
+    [error]="deleteError()"
+    (confirmed)="confirmDelete()"
+    (cancelled)="cancelDelete()" />
+}
+
+@if (toast(); as t) {
+  <div class="toast" [class.error]="t.type === 'error'">{{ t.text }}</div>
+}

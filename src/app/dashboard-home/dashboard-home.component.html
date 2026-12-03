@@ -1,0 +1,50 @@
+<div class="page">
+  <header class="header">
+    <h1>Dashboard</h1>
+    <p>Welcome back. Here is an overview of your HR data.</p>
+  </header>
+
+  @if (error()) {
+  <p class="error">{{ error() }}</p>
+  }
+
+  <section class="grid">
+
+    <a class="card blue" routerLink="/departments">
+      <span class="card-icon">🏬</span>
+      <span class="card-number">{{ departmentsCount() ?? '…' }}</span>
+      <span class="card-label">Departments</span>
+    </a>
+
+    <a class="card green" routerLink="/employees">
+      <span class="card-icon">👥</span>
+      <span class="card-number">{{ employeesCount() ?? '…' }}</span>
+      <span class="card-label">Employees</span>
+    </a>
+
+    <a class="card orange" routerLink="/companies">
+      <span class="card-icon">🏢</span>
+      <span class="card-number">{{ companiesCount() ?? '…' }}</span>
+      <span class="card-label">Companies</span>
+    </a>
+
+    <a class="card purple" routerLink="/job-positions">
+      <span class="card-icon">💼</span>
+      <span class="card-number">{{ openPositionsCount() ?? '…' }}</span>
+      <span class="card-label">Open positions</span>
+    </a>
+
+    <a class="card pink" routerLink="/candidates">
+      <span class="card-icon">🧑‍💻</span>
+      <span class="card-number">{{ candidatesCount() ?? '…' }}</span>
+      <span class="card-label">Candidates</span>
+    </a>
+
+    <a class="card teal" routerLink="/applications">
+      <span class="card-icon">📄</span>
+      <span class="card-number">{{ activeApplicationsCount() ?? '…' }}</span>
+      <span class="card-label">Applications in progress</span>
+    </a>
+
+  </section>
+</div>

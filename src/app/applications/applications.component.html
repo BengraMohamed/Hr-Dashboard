@@ -1,0 +1,207 @@
+<div class="page">
+
+  <header class="header">
+    <div>
+      <h1>Applications</h1>
+      <p>Track every candidate through the hiring pipeline</p>
+    </div>
+    <div class="header-actions">
+      <button class="btn-light" (click)="load()">⟳ Refresh</button>
+      <button class="btn-primary" (click)="openCreate()">+ Add application</button>
+    </div>
+  </header>
+
+  <section class="stats">
+    <div class="stat">
+      <span class="stat-number">{{ total() }}</span>
+      <span class="stat-label">Total</span>
+    </div>
+    <div class="stat stat-blue">
+      <span class="stat-number">{{ activeCount() }}</span>
+      <span class="stat-label">In progress</span>
+    </div>
+    <div class="stat stat-green">
+      <span class="stat-number">{{ hiredCount() }}</span>
+      <span class="stat-label">Hired</span>
+    </div>
+    <div class="stat stat-red">
+      <span class="stat-number">{{ rejectedCount() }}</span>
+      <span class="stat-label">Rejected</span>
+    </div>
+  </section>
+
+  <section class="toolbar">
+    <input
+      type="text"
+      class="search"
+      placeholder="Search by candidate, email or position..."
+      (input)="onSearch($event)" />
+
+    <select class="select" (change)="onJob($event)">
+      <option value="all">All positions</option>
+      @for (p of positions(); track p.id) {
+        <option [value]="p.id">{{ p.title }} — {{ p.companyName }}</option>
+      }
+    </select>
+  </section>
+
+  @if (loading()) {
+    <p class="message">Loading...</p>
+  } @else if (error()) {
+    <p class="message error">{{ error() }}</p>
+  } @else {
+    <section class="board">
+      @for (col of columns(); track col.value) {
+        <div [class]="'column col-' + col.value">
+
+          <div class="column-head">
+            <span>{{ col.icon }} {{ col.label }}</span>
+            <span class="count">{{ col.items.length }}</span>
+          </div>
+
+          @for (a of col.items; track a.id) {
+            <article class="app-card">
+              <div class="app-name">{{ a.candidateName }}</div>
+              <div class="sub">{{ a.candidateEmail }}</div>
+
+              <div class="job">💼 {{ a.jobTitle }}</div>
+              <div class="sub">{{ a.companyName }} · {{ a.departmentName }}</div>
+
+              @if (a.rating) {
+                <div class="stars">{{ stars(a.rating) }}</div>
+              }
+
+              <div class="meta">
+                <span>📅 {{ a.appliedDate | date: 'dd MMM' }}</span>
+                @if (a.interviewDate) {
+                  <span>🎤 {{ a.interviewDate | date: 'dd MMM' }}</span>
+                }
+                @if (a.expectedSalary !== null) {
+                  <span>💰 {{ money(a.expectedSalary) }}</span>
+                }
+              </div>
+
+              <div class="app-actions">
+                <select class="move" title="Move to another stage" (change)="onMove(a, $event)">
+                  @for (s of statuses; track s.value) {
+                    <option [value]="s.value" [selected]="s.value === a.status">{{ s.icon }} {{ s.label }}</option>
+                  }
+                </select>
+                <button class="icon-btn" title="Edit" (click)="openEdit(a)">✏️</button>
+                <button class="icon-btn danger" title="Delete" (click)="askDelete(a)">🗑</button>
+              </div>
+            </article>
+          } @empty {
+            <p class="empty">No applications</p>
+          }
+
+        </div>
+      }
+    </section>
+  }
+</div>
+
+<!-- نافذة الإضافة / التعديل -->
+@if (showForm()) {
+  <div class="modal-backdrop">
+    <div class="modal">
+      <h2>{{ editingId() === null ? 'Add application' : 'Edit application' }}</h2>
+
+      <form [formGroup]="form" (ngSubmit)="save()">
+        <div class="form-grid">
+
+          <div class="field">
+            <label>Candidate <span class="req">*</span></label>
+            <select formControlName="candidateId">
+              <option [ngValue]="null">— Select a candidate —</option>
+              @for (c of candidates(); track c.id) {
+                <option [ngValue]="c.id">{{ c.fullName }} ({{ c.email }})</option>
+              }
+            </select>
+            @if (candidates().length === 0) {
+              <span class="hint">No candidates available yet.</span>
+            }
+          </div>
+
+          <div class="field">
+            <label>Job position <span class="req">*</span></label>
+            <select formControlName="jobPositionId">
+              <option [ngValue]="null">— Select a position —</option>
+              @for (p of jobChoices(); track p.id) {
+                <option [ngValue]="p.id">{{ p.title }} — {{ p.departmentName }} ({{ p.companyName }})</option>
+              }
+            </select>
+            @if (editingId() === null && jobChoices().length === 0) {
+              <span class="hint">No open positions. Open or create one first.</span>
+            }
+          </div>
+
+          <div class="field">
+            <label>Stage <span class="req">*</span></label>
+            <select formControlName="status">
+              @for (s of statuses; track s.value) {
+                <option [value]="s.value">{{ s.icon }} {{ s.label }}</option>
+              }
+            </select>
+          </div>
+
+          <div class="field">
+            <label>Applied date <span class="req">*</span></label>
+            <input type="date" formControlName="appliedDate" />
+          </div>
+
+          <div class="field">
+            <label>Expected salary (MAD)</label>
+            <input type="number" min="0" formControlName="expectedSalary" />
+          </div>
+
+          <div class="field">
+            <label>Interview date</label>
+            <input type="date" formControlName="interviewDate" />
+          </div>
+
+          <div class="field full">
+            <label>Rating</label>
+            <select formControlName="rating">
+              <option [ngValue]="null">— No rating —</option>
+              @for (r of ratings; track r) {
+                <option [ngValue]="r">{{ stars(r) }} ({{ r }}/5)</option>
+              }
+            </select>
+          </div>
+
+          <div class="field full">
+            <label>Notes</label>
+            <textarea rows="3" formControlName="notes"></textarea>
+          </div>
+
+        </div>
+
+        @if (formError()) {
+          <p class="form-error">{{ formError() }}</p>
+        }
+
+        <div class="modal-actions">
+          <button type="button" class="btn-light" (click)="closeForm()" [disabled]="saving()">Cancel</button>
+          <button type="submit" class="btn-primary" [disabled]="saving()">
+            {{ saving() ? 'Saving...' : 'Save' }}
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+}
+
+@if (toDelete(); as a) {
+  <app-confirm-dialog
+    title="Delete application"
+    [message]="'Delete the application of ' + a.candidateName + ' for ' + a.jobTitle + '?'"
+    [busy]="deleting()"
+    [error]="deleteError()"
+    (confirmed)="confirmDelete()"
+    (cancelled)="cancelDelete()" />
+}
+
+@if (toast(); as t) {
+  <div class="toast" [class.error]="t.type === 'error'">{{ t.text }}</div>
+}

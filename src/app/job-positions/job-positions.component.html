@@ -1,0 +1,222 @@
+<div class="page">
+
+    <header class="header">
+        <div>
+            <h1>Job Positions</h1>
+            <p>{{ filtered().length }} of {{ total() }} positions</p>
+        </div>
+        <div class="header-actions">
+            <button class="btn-light" (click)="load()">⟳ Refresh</button>
+            <button class="btn-primary" (click)="openCreate()">+ Add position</button>
+        </div>
+    </header>
+
+    <!-- الإحصائيات -->
+    <section class="stats">
+        <div class="stat">
+            <span class="stat-number">{{ total() }}</span>
+            <span class="stat-label">Total</span>
+        </div>
+        <div class="stat stat-green">
+            <span class="stat-number">{{ openCount() }}</span>
+            <span class="stat-label">Open</span>
+        </div>
+        <div class="stat stat-red">
+            <span class="stat-number">{{ closedCount() }}</span>
+            <span class="stat-label">Closed</span>
+        </div>
+        <div class="stat stat-purple">
+            <span class="stat-number">{{ seatsOpen() }}</span>
+            <span class="stat-label">Seats to fill</span>
+        </div>
+    </section>
+
+    <!-- البحث والتصفية -->
+    <section class="toolbar">
+        <input type="text" class="search" placeholder="Search by title, department, company or location..."
+            (input)="onSearch($event)" />
+
+        <select class="select" (change)="onType($event)">
+            <option value="all">All contract types</option>
+            @for (t of employmentTypes; track t.value) {
+            <option [value]="t.value">{{ t.label }}</option>
+            }
+        </select>
+
+        <div class="filters">
+            <button [class.on]="statusFilter() === 'all'" (click)="statusFilter.set('all')">All</button>
+            @for (s of statuses; track s.value) {
+            <button [class.on]="statusFilter() === s.value" (click)="statusFilter.set(s.value)">
+                {{ s.label }}
+            </button>
+            }
+        </div>
+    </section>
+
+    @if (loading()) {
+    <p class="message">Loading...</p>
+    } @else if (error()) {
+    <p class="message error">{{ error() }}</p>
+    } @else if (filtered().length === 0) {
+    <p class="message">No job positions found.</p>
+    } @else {
+    <section class="grid">
+        @for (p of filtered(); track p.id) {
+        <article class="card" [class.is-closed]="p.status === 'CLOSED'">
+
+            <div class="card-top">
+                <div class="logo">💼</div>
+                <span [class]="'badge st-' + p.status">{{ statusLabel(p.status) }}</span>
+            </div>
+
+            <h3>{{ p.title }}</h3>
+            <div class="dept">🏬 {{ p.departmentName }} · {{ p.companyName }}</div>
+
+            <ul class="info">
+                <li>📍 {{ p.location }}</li>
+                <li>📝 <span class="pill">{{ typeLabel(p.employmentType) }}</span></li>
+                <li>👥 {{ p.hiredCount }} / {{ p.headcount }} hired · {{ p.applicationsCount }} applicants</li>
+                <li>💰 {{ salaryText(p) }}</li>
+                <li>👤 Hiring manager: {{ p.hiringManagerName || '—' }}</li>
+            </ul>
+            <div class="progress">
+                <div class="bar" [style.width.%]="progress(p)"></div>
+            </div>
+            <div class="card-footer">
+                <span>📅 Opened {{ p.openDate | date: 'dd MMM yyyy' }}</span>
+                <span>
+                    @if (p.closeDate) {
+                    🔒 {{ p.closeDate | date: 'dd MMM yyyy' }}
+                    } @else {
+                    🔓 No close date
+                    }
+                </span>
+            </div>
+
+            <div class="card-actions">
+                <button class="btn-light small" (click)="openEdit(p)">✏️ Edit</button>
+                <button class="btn-light small" (click)="toggleStatus(p)">
+                    {{ p.status === 'CLOSED' ? '↺ Reopen' : '✔ Close' }}
+                </button>
+                <button class="btn-outline-danger small" (click)="askDelete(p)">🗑</button>
+            </div>
+
+        </article>
+        }
+    </section>
+    }
+</div>
+
+<!-- نافذة الإضافة / التعديل -->
+@if (showForm()) {
+<div class="modal-backdrop">
+    <div class="modal">
+        <h2>{{ editingId() === null ? 'Add job position' : 'Edit job position' }}</h2>
+
+        <form [formGroup]="form" (ngSubmit)="save()">
+            <div class="form-grid">
+
+                <div class="field full">
+                    <label>Title <span class="req">*</span></label>
+                    <input formControlName="title" placeholder="e.g. Senior Java Developer" />
+                </div>
+
+                <div class="field">
+                    <label>Department <span class="req">*</span></label>
+                    <select formControlName="departmentId">
+                        <option [ngValue]="null">— Select a department —</option>
+                        @for (d of departments(); track d.id) {
+                        <option [ngValue]="d.id">{{ departmentLabel(d) }}</option>
+                        }
+                    </select>
+                    @if (departments().length === 0) {
+                    <span class="hint">No departments yet. Create one first.</span>
+                    }
+                </div>
+
+                <div class="field">
+                    <label>Location <span class="req">*</span></label>
+                    <input formControlName="location" placeholder="e.g. Agadir or Remote" />
+                </div>
+
+                <div class="field">
+                    <label>Contract type <span class="req">*</span></label>
+                    <select formControlName="employmentType">
+                        @for (t of employmentTypes; track t.value) {
+                        <option [value]="t.value">{{ t.label }}</option>
+                        }
+                    </select>
+                </div>
+
+                <div class="field">
+                    <label>Headcount (seats) <span class="req">*</span></label>
+                    <input type="number" min="1" formControlName="headcount" />
+                </div>
+
+                <div class="field">
+                    <label>Status <span class="req">*</span></label>
+                    <select formControlName="status">
+                        @for (s of statuses; track s.value) {
+                        <option [value]="s.value">{{ s.label }}</option>
+                        }
+                    </select>
+                </div>
+
+                <div class="field">
+                    <label>Hiring manager</label>
+                    <select formControlName="hiringManagerId">
+                        <option [ngValue]="null">— None —</option>
+                        @for (m of employees(); track m.id) {
+                        <option [ngValue]="m.id">{{ m.name }} ({{ m.matricule }})</option>
+                        }
+                    </select>
+                </div>
+
+                <div class="field">
+                    <label>Salary min (MAD)</label>
+                    <input type="number" min="0" formControlName="salaryMin" />
+                </div>
+
+                <div class="field">
+                    <label>Salary max (MAD)</label>
+                    <input type="number" min="0" formControlName="salaryMax" />
+                </div>
+
+                <div class="field">
+                    <label>Open date <span class="req">*</span></label>
+                    <input type="date" formControlName="openDate" />
+                </div>
+
+                <div class="field">
+                    <label>Close date</label>
+                    <input type="date" formControlName="closeDate" />
+                    <span class="hint">Filled automatically when you close the position.</span>
+                </div>
+
+            </div>
+
+            @if (formError()) {
+            <p class="form-error">{{ formError() }}</p>
+            }
+
+            <div class="modal-actions">
+                <button type="button" class="btn-light" (click)="closeForm()" [disabled]="saving()">Cancel</button>
+                <button type="submit" class="btn-primary" [disabled]="saving()">
+                    {{ saving() ? 'Saving...' : 'Save' }}
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+}
+
+<!-- نافذة تأكيد الحذف -->
+@if (toDelete(); as p) {
+<app-confirm-dialog title="Delete job position" [message]="'Delete ' + p.title + '? This cannot be undone.'"
+    [busy]="deleting()" [error]="deleteError()" (confirmed)="confirmDelete()" (cancelled)="cancelDelete()" />
+}
+
+<!-- الرسالة الصغيرة -->
+@if (toast(); as t) {
+<div class="toast" [class.error]="t.type === 'error'">{{ t.text }}</div>
+}

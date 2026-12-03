@@ -1,0 +1,225 @@
+<div class="page">
+
+  <header class="header">
+    <div>
+      <h1>Candidates</h1>
+      <p>{{ filtered().length }} of {{ total() }} candidates</p>
+    </div>
+    <div class="header-actions">
+      <button class="btn-light" (click)="load()">⟳ Refresh</button>
+      <button class="btn-primary" (click)="openCreate()">+ Add candidate</button>
+    </div>
+  </header>
+
+  <section class="stats">
+    <div class="stat">
+      <span class="stat-number">{{ total() }}</span>
+      <span class="stat-label">Total</span>
+    </div>
+    <div class="stat stat-green">
+      <span class="stat-number">{{ inProcess() }}</span>
+      <span class="stat-label">With applications</span>
+    </div>
+    <div class="stat stat-gray">
+      <span class="stat-number">{{ notApplied() }}</span>
+      <span class="stat-label">No application yet</span>
+    </div>
+  </section>
+
+  <section class="toolbar">
+    <input
+      type="text"
+      class="search"
+      placeholder="Search by name, email, city or job title..."
+      (input)="onSearch($event)" />
+
+    <select class="select" (change)="onSource($event)">
+      <option value="all">All sources</option>
+      @for (s of sources; track s.value) {
+        <option [value]="s.value">{{ s.label }}</option>
+      }
+    </select>
+  </section>
+
+  @if (loading()) {
+    <p class="message">Loading...</p>
+  } @else if (error()) {
+    <p class="message error">{{ error() }}</p>
+  } @else if (filtered().length === 0) {
+    <p class="message">No candidates found.</p>
+  } @else {
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Candidate</th>
+            <th>Contact</th>
+            <th>City</th>
+            <th>Experience</th>
+            <th>Source</th>
+            <th>Applications</th>
+            <th>Links</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (c of filtered(); track c.id) {
+            <tr>
+              <td>
+                <div class="person">
+                  <span class="avatar">{{ initial(c.fullName) }}</span>
+                  <div>
+                    <div class="name">{{ c.fullName }}</div>
+                    <div class="sub">{{ c.currentJobTitle || 'No current job' }}</div>
+                  </div>
+                </div>
+              </td>
+
+              <td>
+                <div><a [href]="'mailto:' + c.email">{{ c.email }}</a></div>
+                <div class="sub">{{ c.phone || '—' }}</div>
+              </td>
+
+              <td>{{ c.city || '—' }}</td>
+
+              <td>
+                @if (c.yearsExperience !== null) {
+                  {{ c.yearsExperience }} {{ c.yearsExperience === 1 ? 'year' : 'years' }}
+                } @else {
+                  —
+                }
+              </td>
+
+              <td><span class="pill">{{ sourceLabel(c.source) }}</span></td>
+
+              <td>
+                <span class="count" [class.zero]="c.applicationsCount === 0">{{ c.applicationsCount }}</span>
+              </td>
+
+              <td>
+                <div class="links">
+                  @if (c.resumeUrl) {
+                    <a [href]="c.resumeUrl" target="_blank" rel="noopener">📄 CV</a>
+                  }
+                  @if (c.linkedinUrl) {
+                    <a [href]="c.linkedinUrl" target="_blank" rel="noopener">🔗 LinkedIn</a>
+                  }
+                  @if (!c.resumeUrl && !c.linkedinUrl) {
+                    —
+                  }
+                </div>
+              </td>
+
+              <td>
+                <div class="row-actions">
+                  <button class="icon-btn" title="Edit" (click)="openEdit(c)">✏️</button>
+                  <button class="icon-btn danger" title="Delete" (click)="askDelete(c)">🗑</button>
+                </div>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+</div>
+
+<!-- نافذة الإضافة / التعديل -->
+@if (showForm()) {
+  <div class="modal-backdrop">
+    <div class="modal">
+      <h2>{{ editingId() === null ? 'Add candidate' : 'Edit candidate' }}</h2>
+
+      <form [formGroup]="form" (ngSubmit)="save()">
+        <div class="form-grid">
+
+          <div class="field">
+            <label>Full name <span class="req">*</span></label>
+            <input formControlName="fullName" />
+          </div>
+
+          <div class="field">
+            <label>Email <span class="req">*</span></label>
+            <input type="email" formControlName="email" />
+          </div>
+
+          <div class="field">
+            <label>Phone</label>
+            <input formControlName="phone" placeholder="0612345678" />
+          </div>
+
+          <div class="field">
+            <label>City</label>
+            <input formControlName="city" />
+          </div>
+
+          <div class="field">
+            <label>Current job title</label>
+            <input formControlName="currentJobTitle" />
+          </div>
+
+          <div class="field">
+            <label>Years of experience</label>
+            <input type="number" min="0" max="60" formControlName="yearsExperience" />
+          </div>
+
+          <div class="field full">
+            <label>Source <span class="req">*</span></label>
+            <select formControlName="source">
+              @for (s of sources; track s.value) {
+                <option [value]="s.value">{{ s.label }}</option>
+              }
+            </select>
+          </div>
+
+          <div class="field">
+            <label>Resume link</label>
+            <input formControlName="resumeUrl" placeholder="https://..." />
+            @if (form.controls.resumeUrl.invalid) {
+              <span class="hint">Must start with http:// or https://</span>
+            }
+          </div>
+
+          <div class="field">
+            <label>LinkedIn link</label>
+            <input formControlName="linkedinUrl" placeholder="https://linkedin.com/in/..." />
+            @if (form.controls.linkedinUrl.invalid) {
+              <span class="hint">Must start with http:// or https://</span>
+            }
+          </div>
+
+          <div class="field full">
+            <label>Notes</label>
+            <textarea rows="3" formControlName="notes"></textarea>
+          </div>
+
+        </div>
+
+        @if (formError()) {
+          <p class="form-error">{{ formError() }}</p>
+        }
+
+        <div class="modal-actions">
+          <button type="button" class="btn-light" (click)="closeForm()" [disabled]="saving()">Cancel</button>
+          <button type="submit" class="btn-primary" [disabled]="saving()">
+            {{ saving() ? 'Saving...' : 'Save' }}
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+}
+
+@if (toDelete(); as c) {
+  <app-confirm-dialog
+    title="Delete candidate"
+    [message]="'Delete ' + c.fullName + '? Their applications will be deleted too.'"
+    [busy]="deleting()"
+    [error]="deleteError()"
+    (confirmed)="confirmDelete()"
+    (cancelled)="cancelDelete()" />
+}
+
+@if (toast(); as t) {
+  <div class="toast" [class.error]="t.type === 'error'">{{ t.text }}</div>
+}
